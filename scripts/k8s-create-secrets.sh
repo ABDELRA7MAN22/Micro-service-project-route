@@ -33,4 +33,18 @@ kubectl -n "${NAMESPACE}" create configmap postgres-init \
   --from-file=init.sql=infra/postgres/init.sql \
   --dry-run=client -o yaml | kubectl apply -f -
 
+# The images live in a private registry. When a token is supplied, create the
+# pull secret the pods use. Without it the script still succeeds, because a
+# local kind cluster uses images loaded straight into the node.
+if [ -n "${GHCR_TOKEN:-}" ]; then
+  kubectl -n "${NAMESPACE}" create secret docker-registry ghcr-credentials \
+    --docker-server=ghcr.io \
+    --docker-username="${GHCR_USER:-abdelra7man22}" \
+    --docker-password="${GHCR_TOKEN}" \
+    --dry-run=client -o yaml | kubectl apply -f -
+  echo "ghcr-credentials created in namespace ${NAMESPACE}"
+else
+  echo "GHCR_TOKEN not set: skipping ghcr-credentials, only needed when pulling from ghcr.io"
+fi
+
 echo "microshop-secrets created in namespace ${NAMESPACE}"

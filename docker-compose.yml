@@ -217,6 +217,7 @@ services:
 
   tests:
     profiles: ["test"]
+    restart: "no"
     image: node:20-alpine
     working_dir: /work
     volumes:

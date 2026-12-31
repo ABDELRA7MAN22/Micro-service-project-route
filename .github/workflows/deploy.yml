@@ -1,0 +1,44 @@
+name: Deploy
+
+on:
+  workflow_dispatch:
+    inputs:
+      image_tag:
+        description: "Git commit SHA of the images to deploy"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+env:
+  REGISTRY: ghcr.io
+  OWNER: abdelra7man22
+  IMAGE_NAME: microshop
+
+jobs:
+  deploy:
+    name: Deploy to Kubernetes
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Write the kubeconfig
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.kube"
+          echo "${{ secrets.KUBECONFIG_B64 }}" | base64 -d > "$HOME/.kube/config"
+          chmod 600 "$HOME/.kube/config"
+      - name: Apply the manifests
+        run: kubectl apply -k k8s/overlays/ghcr
+      - name: Point every deployment at this build
+        run: |
+          set -euo pipefail
+          for s in gateway user-service product-service order-service notification-service; do
+            kubectl -n microshop set image "deployment/$s" "$s=$REGISTRY/$OWNER/$IMAGE_NAME-$s:${{ inputs.image_tag }}"
+          done
+      - name: Wait for the rollout
+        run: |
+          set -euo pipefail
+          for s in gateway user-service product-service order-service notification-service; do
+            kubectl -n microshop rollout status "deployment/$s" --timeout=180s
+          done
