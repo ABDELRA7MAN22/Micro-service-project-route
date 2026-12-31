@@ -42,10 +42,12 @@ Only the gateway is reachable from outside, in both runtimes.
 
 ## 2. Design decisions
 
-**One image per service, multi-stage.** Dependencies are installed in a builder stage; only the
-production tree and the source reach the final layer. The gateway image also carries the frontend,
+**One image per service, single stage.** Each Dockerfile starts from `node:22-alpine`, installs
+production dependencies with `npm ci --omit=dev`, copies the source and runs as the `node` user;
+there is no builder stage. The gateway image also carries the frontend,
 because the gateway is what serves it — that keeps the rule "only the gateway is published" true
-without a second web server.
+without a second web server. The final image upgrades the base packages and then removes npm and npx,
+because they are not needed at runtime and the image should not ship their dependency tree.
 
 **Non-root everywhere.** The service images run as uid 1000, Postgres and Redis as uid 999, which is
 the uid those images expect. The services additionally run with `readOnlyRootFilesystem: true` and an

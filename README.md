@@ -18,7 +18,7 @@ deployment path.
 | product-service | 3002 | Product catalogue, seeds the catalogue on first start |
 | order-service | 3003 | Orders |
 | notification-service | 3004 | Background consumer that turns order events into notifications |
-| postgres | 5432 | One instance, three databases: `users_db`, `products_db`, `orders_db` |
+| postgres | 5432 | One instance, four databases: `users_db`, `products_db`, `orders_db`, `notifications_db` |
 | redis | 6379 | Rate-limit counters, JWT revocation list, notification queue |
 
 ```
@@ -93,8 +93,8 @@ Expected, and observed:
 ## Layout
 
 ```
-services/<name>/Dockerfile    one multi-stage image per service, non-root, no build tools in the final layer
-docker/entrypoint.sh          shared entrypoint: waits for Postgres, then execs the service
+services/<name>/Dockerfile    one single-stage image per service on node:22-alpine, runs as non-root
+docker/entrypoint.sh          shared entrypoint: reads the mounted secrets, builds DATABASE_URL and REDIS_URL, then execs the service
 docker-compose.yml            local stack, healthchecks, both networks
 scripts/generate-secrets.sh   generates passwords for the compose stack
 scripts/test-in-docker.sh     runs the suite against the running stack
@@ -106,10 +106,12 @@ docs/NOTES.md                 the non-obvious problems and how they were solved
 
 ## Deployment design
 
-**Images.** Each service has its own multi-stage Dockerfile: dependencies installed in a builder
-stage, only the production tree and the source copied forward. Every image runs as a non-root user,
+**Images.** Each service has its own single-stage Dockerfile on `node:22-alpine`: it installs
+production dependencies with `npm ci --omit=dev`, copies the source, switches to the `node` user and
+sets an entrypoint. Every image runs as a non-root user,
 and the services run with `readOnlyRootFilesystem: true` and an `emptyDir` mounted at `/tmp` for the
-things that need to write.
+things that need to write. The final image upgrades the base packages and then removes npm and npx,
+because they are not needed at runtime and the image should not ship their dependency tree.
 
 **Configuration and secrets.** Non-secret configuration lives in a ConfigMap, and secrets in a
 Kubernetes Secret created by `scripts/k8s-create-secrets.sh`. Nothing secret is in git: `.env` and

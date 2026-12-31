@@ -118,14 +118,17 @@ jobs:
                        -t "$REGISTRY/$OWNER/$IMAGE_NAME-${{ matrix.service }}:latest" \
                        .
       - name: Trivy image scan
-        uses: aquasecurity/trivy-action@v0.28.0
-        with:
-          image-ref: ${{ env.REGISTRY }}/${{ env.OWNER }}/${{ env.IMAGE_NAME }}-${{ matrix.service }}:${{ github.sha }}
-          severity: HIGH,CRITICAL
-          ignore-unfixed: true
-          exit-code: "1"
-          format: table
-          output: trivy-${{ matrix.service }}.txt
+        run: |
+          set -euo pipefail
+          IMAGE="$REGISTRY/$OWNER/$IMAGE_NAME-${{ matrix.service }}:$GITHUB_SHA"
+          docker run --rm \
+            -v /var/run/docker.sock:/var/run/docker.sock \
+            -v "$PWD":/work -w /work \
+            aquasec/trivy:latest image \
+            --severity HIGH,CRITICAL \
+            --ignore-unfixed \
+            --exit-code 1 \
+            "$IMAGE" 2>&1 | tee "trivy-${{ matrix.service }}.txt"
       - name: Upload the scan report
         if: always()
         uses: actions/upload-artifact@v4
