@@ -305,7 +305,48 @@ know which one it is running under.
 
 ---
 
-## 10. Known limitations and next steps
+## 10. Evidence
+
+These screenshots were captured on the machine that ran the work. The cluster screenshots come from the
+private-registry deployment, where the pods run the images published to `ghcr.io/abdelra7man22/microshop-*`.
+The GitHub-side shots, the green pipeline run and the private packages list, are part of this set too.
+
+### The Docker stack
+
+| Image | What it proves |
+|---|---|
+| ![Store login page on the Docker stack](screenshots/04-app-login.jpg) | The store login page at `localhost:8080`, with all five services green in the header |
+| ![Product grid](screenshots/05-app-shop.jpg) | Signed in as a customer, the product grid served by the running stack |
+| ![Cart with three items](screenshots/06-app-cart.jpg) | Three items in the cart, total $507.00 |
+| ![Order confirmed](screenshots/07-app-orders.jpg) | Order #8 confirmed at $507.00 |
+| ![Health endpoint in the browser](screenshots/08-health-http.jpg) | The same health JSON in the browser at `localhost:8080/api/health` |
+
+### The Kubernetes stack
+
+| Image | What it proves |
+|---|---|
+| ![Cluster workloads](screenshots/01-cluster-pods.jpg) | `kubectl get nodes`, `get pods` and `get deployments` on the kind cluster, every pod Running |
+| ![Health from inside the pod](screenshots/02-cluster-health.jpg) | The `/api/health` JSON fetched from inside the gateway pod |
+| ![Store through the port-forward](screenshots/12-app-kubernetes-login.jpg) | The store through the Kubernetes port-forward at `localhost:8090`, login page |
+| ![Signed in through the port-forward](screenshots/13-app-kubernetes-shop.jpg) | The same at `localhost:8090`, signed in, a cart with two items, products served from Postgres |
+
+### The registry
+
+| Image | What it proves |
+|---|---|
+| ![Pods running registry images](screenshots/03-registry-images.jpg) | Pods whose IMAGE column shows `ghcr.io/abdelra7man22/microshop-*:43ce2b1...` |
+| ![Private packages](screenshots/10-registry-private.jpg) | The packages page: five packages, every one Private, each linked to `ABDELRA7MAN22/Micro-service-project-route` |
+
+### The pipeline
+
+| Image | What it proves |
+|---|---|
+| ![Green pipeline run](screenshots/09-pipeline-green.jpg) | Actions run #4, Success in 1m 51s, every job green and "No leaks detected" |
+| ![Scan artifacts](screenshots/11-scan-artifacts.jpg) | The run's artifacts: the gitleaks SARIF plus five Trivy reports |
+
+---
+
+## 11. Known limitations and next steps
 
 - The Ingress needs a controller that a fresh kind cluster does not have; `port-forward` is the path
   that works out of the box.
