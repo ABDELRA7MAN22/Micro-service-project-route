@@ -1,0 +1,16 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: microshop-config
+  namespace: microshop
+data:
+  POSTGRES_USER: "app"
+  POSTGRES_HOST: "postgres"
+  REDIS_HOST: "redis"
+  ADMIN_EMAIL: "admin@shop.local"
+  LOG_LEVEL: "info"
+  RATE_LIMIT_PER_MINUTE: "300"
+  USER_SERVICE_URL: "http://user-service:3001"
+  PRODUCT_SERVICE_URL: "http://product-service:3002"
+  ORDER_SERVICE_URL: "http://order-service:3003"
+  NOTIFICATION_SERVICE_URL: "http://notification-service:3004"

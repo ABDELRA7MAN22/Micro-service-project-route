@@ -1,0 +1,16 @@
+# never send these into a build context
+.git
+.gitignore
+.dockerignore
+**/node_modules
+node_modules
+tests
+docs
+*.md
+.env
+.env.*
+secrets
+docker-compose*.yml
+k8s
+.github
+coverage

@@ -1,0 +1,30 @@
+# dependencies
+node_modules/
+**/node_modules/
+
+# environment and secrets
+.env
+.env.*
+!.env.example
+secrets/
+*.key
+*.pem
+
+# logs and runtime
+*.log
+npm-debug.log*
+logs/
+
+# test and build output
+coverage/
+dist/
+build/
+
+# editor and OS
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# docker
+docker-compose.override.yml

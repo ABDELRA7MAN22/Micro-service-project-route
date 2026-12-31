@@ -1,0 +1,23 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+# Local kind cluster: images are loaded with "kind load docker-image" instead of
+# being pulled from GHCR, so the tag stays :latest and imagePullSecrets are not
+# needed. The production overlay is the base itself, which pulls by commit SHA.
+resources:
+  - ../../base
+images:
+  - name: ghcr.io/abdelra7man22/microshop-gateway
+    newName: microshop-gateway
+    newTag: latest
+  - name: ghcr.io/abdelra7man22/microshop-user-service
+    newName: microshop-user-service
+    newTag: latest
+  - name: ghcr.io/abdelra7man22/microshop-product-service
+    newName: microshop-product-service
+    newTag: latest
+  - name: ghcr.io/abdelra7man22/microshop-order-service
+    newName: microshop-order-service
+    newTag: latest
+  - name: ghcr.io/abdelra7man22/microshop-notification-service
+    newName: microshop-notification-service
+    newTag: latest

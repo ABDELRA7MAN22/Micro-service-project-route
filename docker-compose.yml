@@ -1,0 +1,261 @@
+name: microshop
+
+# Hardening shared by the application containers.
+x-app: &app
+  restart: unless-stopped
+  read_only: true
+  tmpfs:
+    - /tmp
+  cap_drop:
+    - ALL
+  security_opt:
+    - no-new-privileges:true
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /var/run/postgresql
+    cap_drop:
+      - ALL
+    # The official entrypoint chowns the data directory and the socket
+    # directory before dropping to the postgres user. These are the only
+    # capabilities it needs; everything else stays dropped.
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETGID
+      - SETUID
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-app}
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_password
+    secrets:
+      - db_password
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./infra/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    networks:
+      - data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-app} -d postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /data
+    cap_drop:
+      - ALL
+    # The official entrypoint chowns /data before dropping to the redis user.
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETGID
+      - SETUID
+    security_opt:
+      - no-new-privileges:true
+    entrypoint: ["/bin/sh", "-c"]
+    command: ['exec redis-server --requirepass "$$(cat /run/secrets/redis_password)" --appendonly no']
+    secrets:
+      - redis_password
+    networks:
+      - data
+    healthcheck:
+      test: ["CMD-SHELL", 'redis-cli -a "$$(cat /run/secrets/redis_password)" ping | grep -q PONG']
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  user-service:
+    build:
+      context: .
+      dockerfile: services/user-service/Dockerfile
+    <<: *app
+    environment:
+      PORT: "3001"
+      DB_NAME: users_db
+      POSTGRES_HOST: postgres
+      REDIS_HOST: redis
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@shop.local}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    secrets:
+      - db_password
+      - redis_password
+      - jwt_secret
+      - internal_token
+      - admin_password
+    networks:
+      - app
+      - data
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  product-service:
+    build:
+      context: .
+      dockerfile: services/product-service/Dockerfile
+    <<: *app
+    environment:
+      PORT: "3002"
+      DB_NAME: products_db
+      POSTGRES_HOST: postgres
+      REDIS_HOST: redis
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    secrets:
+      - db_password
+      - redis_password
+      - internal_token
+    networks:
+      - app
+      - data
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  order-service:
+    build:
+      context: .
+      dockerfile: services/order-service/Dockerfile
+    <<: *app
+    environment:
+      PORT: "3003"
+      DB_NAME: orders_db
+      POSTGRES_HOST: postgres
+      REDIS_HOST: redis
+      PRODUCT_SERVICE_URL: http://product-service:3002
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    secrets:
+      - db_password
+      - redis_password
+      - internal_token
+    networks:
+      - app
+      - data
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  notification-service:
+    build:
+      context: .
+      dockerfile: services/notification-service/Dockerfile
+    <<: *app
+    environment:
+      PORT: "3004"
+      DB_NAME: notifications_db
+      POSTGRES_HOST: postgres
+      REDIS_HOST: redis
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    secrets:
+      - db_password
+      - redis_password
+      - internal_token
+    networks:
+      - app
+      - data
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  gateway:
+    build:
+      context: .
+      dockerfile: services/gateway/Dockerfile
+    <<: *app
+    environment:
+      PORT: "8080"
+      REDIS_HOST: redis
+      USER_SERVICE_URL: http://user-service:3001
+      PRODUCT_SERVICE_URL: http://product-service:3002
+      ORDER_SERVICE_URL: http://order-service:3003
+      NOTIFICATION_SERVICE_URL: http://notification-service:3004
+      RATE_LIMIT_PER_MINUTE: "300"
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    secrets:
+      - redis_password
+      - jwt_secret
+      - internal_token
+    ports:
+      - "${GATEWAY_PORT:-8080}:8080"
+    networks:
+      - app
+      - data
+    depends_on:
+      user-service:
+        condition: service_started
+      product-service:
+        condition: service_started
+      order-service:
+        condition: service_started
+      notification-service:
+        condition: service_started
+      redis:
+        condition: service_healthy
+
+  tests:
+    profiles: ["test"]
+    image: node:20-alpine
+    working_dir: /work
+    volumes:
+      - ./tests:/work
+      - ./docker/test-entrypoint.sh:/entrypoint.sh:ro
+    entrypoint: ["/bin/sh", "/entrypoint.sh"]
+    environment:
+      GATEWAY_URL: http://gateway:8080
+      PRODUCT_DIRECT_URL: http://product-service:3002
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@shop.local}
+      POSTGRES_USER: ${POSTGRES_USER:-app}
+    secrets:
+      - db_password
+      - redis_password
+      - admin_password
+    networks:
+      - app
+      - data
+    depends_on:
+      - gateway
+
+networks:
+  app:
+    driver: bridge
+  data:
+    driver: bridge
+    internal: true
+
+volumes:
+  pgdata:
+
+secrets:
+  db_password:
+    file: ./secrets/db_password
+  redis_password:
+    file: ./secrets/redis_password
+  jwt_secret:
+    file: ./secrets/jwt_secret
+  internal_token:
+    file: ./secrets/internal_token
+  admin_password:
+    file: ./secrets/admin_password
