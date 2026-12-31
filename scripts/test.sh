@@ -6,6 +6,12 @@
 #   GATEWAY_URL=... REDIS_URL=... DATABASE_BASE_URL=... ./scripts/test.sh
 set -euo pipefail
 cd "$(dirname "$0")/../tests"
+
+# If the Compose stack is up, run the suite inside the network: only the gateway
+# is published, so the data ports are not reachable from the host.
+if command -v docker >/dev/null 2>&1 && docker compose ps --status running --services 2>/dev/null | grep -qx gateway; then
+  exec docker compose --profile test run --rm tests
+fi
 [ -d node_modules ] || npm install --no-audit --no-fund
 
 export GATEWAY_URL=${GATEWAY_URL:-http://localhost:8080}

@@ -206,7 +206,7 @@ Five secrets exist: `db_password`, `redis_password`, `jwt_secret`, `internal_tok
 
 | Where | How |
 |---|---|
-| Generation | `scripts/generate-secrets.sh` writes 32-byte random values into `./secrets/` |
+| Generation | `scripts/generate-secrets.sh` writes random hex values into `./secrets/`: 24 bytes for `db_password` and `redis_password`, 32 for `jwt_secret` and `internal_token`, 12 for `admin_password` |
 | Docker | top-level `secrets:` in `docker-compose.yml`, mounted at `/run/secrets` |
 | Kubernetes | one Secret, `microshop-secrets`, created by `scripts/k8s-create-secrets.sh` |
 | Consumption | `docker/entrypoint.sh` reads the file and exports the variable for the process only |
@@ -302,7 +302,7 @@ know which one it is running under.
 | `scripts/test.sh` passes against a running stack | `./scripts/test-in-docker.sh`, and `bash scripts/test.sh` against a stack with the data ports reachable |
 | `git log -p` and the images contain no secrets | gitleaks job, and `.gitignore` |
 | Only the gateway is reachable from outside | one `ports:` entry in Compose; one Ingress in Kubernetes |
-| A HIGH/CRITICAL image fails the pipeline | the Trivy step, `exit-code: 1` |
+| A HIGH/CRITICAL image fails the pipeline | the Trivy step, `exit-code: 1`; `scripts/demo-failing-scan.sh` reproduces the same gate on demand against a deliberately old image, so the refusal can be shown without touching the real images |
 
 ---
 
@@ -357,4 +357,5 @@ The GitHub-side shots, the green pipeline run and the private packages list, are
   means a tunnel, so it is manual by design.
 - Single-node cluster, no HPA, no PodDisruptionBudgets, no TLS.
 - Postgres is one instance on one volume. Fine for this exercise, not for production.
+- The scan gate is demonstrated on demand by `scripts/demo-failing-scan.sh`, which points the pipeline's Trivy settings at a deliberately old image and exits non-zero when findings exist.
 - Not done from the optional list: cosign signing, a Helm chart, TLS, and Prometheus/Grafana.

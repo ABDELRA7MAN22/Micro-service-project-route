@@ -3,6 +3,7 @@ name: microshop
 # Hardening shared by the application containers.
 x-app: &app
   restart: unless-stopped
+  user: "1000:1000"
   read_only: true
   tmpfs:
     - /tmp
@@ -218,7 +219,7 @@ services:
   tests:
     profiles: ["test"]
     restart: "no"
-    image: node:20-alpine
+    image: node:22-alpine
     working_dir: /work
     volumes:
       - ./tests:/work
