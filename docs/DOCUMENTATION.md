@@ -239,7 +239,7 @@ provider instead of a static docker config.
 | `secret-scan` | gitleaks over the full history | any secret-shaped string is found |
 | `lint` | hadolint on all five Dockerfiles, kubeconform on the rendered manifests | a Dockerfile error, or an invalid manifest |
 | `test` | generates secrets, brings the whole stack up with Compose, waits for `/api/health` to report ok, runs the integration suite | the stack never becomes healthy, or any test fails |
-| `build-scan-push` | builds each image, scans it with Trivy, pushes it to GHCR | a fixable HIGH or CRITICAL vulnerability is found; the push never happens |
+| `build-scan-push` | builds each image, scans it with Trivy, generates a CycloneDX SBOM and uploads it with the scan report, then pushes the image to GHCR | a fixable HIGH or CRITICAL vulnerability is found; the push never happens |
 | `summary` | prints the result of the three gates | never |
 
 `.github/workflows/codeql.yml` runs CodeQL over the JavaScript on every push, every pull request, and
@@ -261,6 +261,7 @@ test suite, for the five Dockerfiles, and for the actions used by the workflows.
 |---|---|---|
 | gitleaks | secrets in the code and the history | `ci.yml`, every push and PR |
 | Trivy | OS and library vulnerabilities in the built images | `ci.yml`, every build |
+| SBOM (CycloneDX) | a machine-readable inventory of everything inside each image | `ci.yml`, every build |
 | hadolint | Dockerfile correctness and hygiene | `ci.yml`, every push and PR |
 | CodeQL | static analysis of the JavaScript | `codeql.yml`, every push, PR and weekly |
 | kubeconform | Kubernetes manifest validation against the API schema | `ci.yml`, every push and PR |
@@ -356,5 +357,4 @@ The GitHub-side shots, the green pipeline run and the private packages list, are
   means a tunnel, so it is manual by design.
 - Single-node cluster, no HPA, no PodDisruptionBudgets, no TLS.
 - Postgres is one instance on one volume. Fine for this exercise, not for production.
-- Not done from the optional list: cosign signing, SBOM generation, a Helm chart, TLS, and
-  Prometheus/Grafana.
+- Not done from the optional list: cosign signing, a Helm chart, TLS, and Prometheus/Grafana.

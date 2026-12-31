@@ -129,12 +129,25 @@ jobs:
             --ignore-unfixed \
             --exit-code 1 \
             "$IMAGE" 2>&1 | tee "trivy-${{ matrix.service }}.txt"
+      - name: Generate the SBOM
+        run: |
+          set -euo pipefail
+          IMAGE="$REGISTRY/$OWNER/$IMAGE_NAME-${{ matrix.service }}:$GITHUB_SHA"
+          docker run --rm \
+            -v /var/run/docker.sock:/var/run/docker.sock \
+            -v "$PWD":/work -w /work \
+            aquasec/trivy:latest image \
+            --format cyclonedx \
+            --output "sbom-${{ matrix.service }}.json" \
+            "$IMAGE"
       - name: Upload the scan report
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: trivy-${{ matrix.service }}
-          path: trivy-${{ matrix.service }}.txt
+          name: scan-${{ matrix.service }}
+          path: |
+            trivy-${{ matrix.service }}.txt
+            sbom-${{ matrix.service }}.json
       - name: Push the image
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: |
