@@ -118,7 +118,7 @@ jobs:
                        -t "$REGISTRY/$OWNER/$IMAGE_NAME-${{ matrix.service }}:latest" \
                        .
       - name: Trivy image scan
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@v0.28.0
         with:
           image-ref: ${{ env.REGISTRY }}/${{ env.OWNER }}/${{ env.IMAGE_NAME }}-${{ matrix.service }}:${{ github.sha }}
           severity: HIGH,CRITICAL
