@@ -39,9 +39,11 @@ jobs:
       - name: hadolint
         run: |
           set -euo pipefail
+          curl -sSLo "$PWD/hadolint" https://github.com/hadolint/hadolint/releases/latest/download/hadolint-Linux-x86_64
+          chmod +x "$PWD/hadolint"
           for f in services/*/Dockerfile; do
             echo "::group::$f"
-            docker run --rm -i hadolint/hadolint:latest --failure-threshold error < "$f"
+            ./hadolint --failure-threshold error "$f"
             echo "::endgroup::"
           done
       - name: kubeconform
